@@ -224,3 +224,70 @@ describe('APP_PASSWORD environment override', () => {
     expect(res.status).toBe(401);
   });
 });
+
+/**
+ * Spec (auth.ts isPasswordFree docblock): the single-Mac install runs
+ * password-free — always signed in, every route open — and binds to
+ * loopback only, so the LAN can't reach it. PASSWORD_FREE=0 opts out.
+ */
+describe('password-free mode', () => {
+  describe('on the single-Mac install (VIEWPOINT_NATIVE_MAC=1)', () => {
+    let ctx: TestContext;
+
+    beforeAll(async () => {
+      // A password set before the update must not lock anyone out.
+      ctx = await setupTestApp({ VIEWPOINT_NATIVE_MAC: '1', APP_PASSWORD: 'forgotten-password' });
+    });
+
+    afterAll(() => ctx.teardown());
+
+    it('reports signed in with no setup or login step', async () => {
+      const res = await request(ctx.app).get('/api/auth/status');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ authenticated: true, needsSetup: false, passwordFree: true });
+    });
+
+    it('still routes a fresh install through onboarding', async () => {
+      const res = await request(ctx.app).get('/api/auth/status');
+      expect(res.body.needsOnboarding).toBe(true);
+    });
+
+    it('opens protected API routes without a session', async () => {
+      const res = await request(ctx.app).get('/api/receipts');
+      expect(res.status).not.toBe(401);
+    });
+
+    it('binds to loopback only', async () => {
+      const { listenHost } = await import('../../server/platform/auth.js');
+      expect(listenHost()).toBe('127.0.0.1');
+    });
+  });
+
+  describe('opted out with PASSWORD_FREE=0', () => {
+    let ctx: TestContext;
+
+    beforeAll(async () => {
+      ctx = await setupTestApp({ VIEWPOINT_NATIVE_MAC: '1', PASSWORD_FREE: '0', APP_PASSWORD: 'pw-1234' });
+    });
+
+    afterAll(() => ctx.teardown());
+
+    it('requires the password again and listens on all interfaces', async () => {
+      const res = await request(ctx.app).get('/api/receipts');
+      expect(res.status).toBe(401);
+      const { listenHost } = await import('../../server/platform/auth.js');
+      expect(listenHost()).toBe('0.0.0.0');
+    });
+  });
+
+  it('is off by default outside the Mac install', async () => {
+    const ctx = await setupTestApp({ APP_PASSWORD: 'pw-1234' });
+    try {
+      const status = await request(ctx.app).get('/api/auth/status');
+      expect(status.body.passwordFree).toBeUndefined();
+      expect((await request(ctx.app).get('/api/receipts')).status).toBe(401);
+    } finally {
+      ctx.teardown();
+    }
+  });
+});

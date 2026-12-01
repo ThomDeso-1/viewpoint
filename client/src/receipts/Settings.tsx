@@ -17,7 +17,13 @@ import { PageHeader } from '../ui/PageHeader';
 import { Section } from '../ui/Card';
 import { Button } from '../ui/Button';
 
-export function Settings({ ohipEnabled = false }: { ohipEnabled?: boolean }) {
+export function Settings({
+  ohipEnabled = false,
+  showSignOut = true,
+}: {
+  ohipEnabled?: boolean;
+  showSignOut?: boolean;
+}) {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [waveHealthy, setWaveHealthy] = useState<boolean | null>(null);
@@ -108,9 +114,11 @@ export function Settings({ ohipEnabled = false }: { ohipEnabled?: boolean }) {
           </Section>
 
           <Section id="account" title="Account">
-            <Button variant="danger" onClick={handleLogout}>
-              Sign Out
-            </Button>
+            {showSignOut && (
+              <Button variant="danger" onClick={handleLogout}>
+                Sign Out
+              </Button>
+            )}
             <p className="vp-settings-version">Viewpoint v1.0.0</p>
           </Section>
         </div>

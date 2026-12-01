@@ -72,6 +72,36 @@ function verifyLegacySha256(password: string, stored: string): boolean {
   return safeEqual(digest, stored);
 }
 
+// ── Password-free mode ──
+
+/**
+ * Password-free mode: the app trusts every request and never asks for a
+ * password.
+ *
+ * Only safe because the server then listens on 127.0.0.1 alone (see
+ * `listenHost()`), so the only ways in are a browser on the Mac itself and
+ * Tailscale Serve, which proxies to 127.0.0.1 and only admits devices on
+ * the owner's tailnet. The plain-HTTP LAN address (http://<mac-ip>:3000)
+ * stops answering — nobody on the shop Wi-Fi can reach the data.
+ *
+ * On by default for the macOS installer path: `run-server.sh` (what the
+ * LaunchAgent runs) exports VIEWPOINT_NATIVE_MAC=1. `PASSWORD_FREE=0` in
+ * .env turns it back off; `PASSWORD_FREE=1` turns it on anywhere else.
+ * Never enable it behind a public reverse proxy (Caddy/nginx) — those also
+ * connect from 127.0.0.1, so the whole internet would be let in.
+ */
+export function isPasswordFree(): boolean {
+  const flag = process.env.PASSWORD_FREE;
+  if (flag === '1' || flag === 'true') return true;
+  if (flag === '0' || flag === 'false') return false;
+  return process.env.VIEWPOINT_NATIVE_MAC === '1';
+}
+
+/** Interface the server binds to — loopback only in password-free mode. */
+export function listenHost(): string {
+  return isPasswordFree() ? '127.0.0.1' : '0.0.0.0';
+}
+
 export function isPasswordSet(): boolean {
   return !!(process.env.APP_PASSWORD || getConfig('password_hash'));
 }
@@ -196,8 +226,9 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     return;
   }
 
-  // If no password is set, everything is open (first-run state).
-  if (!isPasswordSet()) {
+  // Password-free mode, or no password set yet (first-run state):
+  // everything is open.
+  if (isPasswordFree() || !isPasswordSet()) {
     next();
     return;
   }
@@ -218,7 +249,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
  * reach the port.
  */
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  if (!isPasswordSet() || isAuthenticated(req)) {
+  if (isPasswordFree() || !isPasswordSet() || isAuthenticated(req)) {
     next();
     return;
   }

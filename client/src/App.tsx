@@ -78,6 +78,7 @@ export function App() {
 
   const authed = !!auth?.authenticated;
   const ohipEnabled = !!auth?.ohipEnabled;
+  const passwordFree = !!auth?.passwordFree;
 
   return (
     <Routes>
@@ -108,7 +109,7 @@ export function App() {
           mounts once and never unmounts between screens. Detail screens
           (review, settings, patient, audit) still carry their own back
           header and move under this route as Phase 3 migrates them. */}
-      <Route element={authed ? <AppShell /> : <Navigate to={gateTarget(auth)} replace />}>
+      <Route element={authed ? <AppShell showSignOut={!passwordFree} /> : <Navigate to={gateTarget(auth)} replace />}>
         <Route path="/" element={<ReceiptList />} />
         <Route path="/inbox" element={<Inbox ohipEnabled={ohipEnabled} />} />
         <Route
@@ -120,7 +121,7 @@ export function App() {
           }
         />
         <Route path="/patients" element={<Patients />} />
-        <Route path="/settings" element={<Settings ohipEnabled={ohipEnabled} />} />
+        <Route path="/settings" element={<Settings ohipEnabled={ohipEnabled} showSignOut={!passwordFree} />} />
         <Route path="/review/:id" element={<ReceiptReview />} />
         <Route path="/review-batch" element={<BatchReview />} />
         <Route path="/patients/:id" element={<PatientDetail ohipEnabled={ohipEnabled} />} />

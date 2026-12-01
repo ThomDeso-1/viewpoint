@@ -19,7 +19,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
  * Desktop (≥1024px): a persistent left rail. Narrower: a sticky top bar
  * with the same destinations. Screens fill the pane with <Screen>.
  */
-export function AppShell() {
+export function AppShell({ showSignOut = true }: { showSignOut?: boolean }) {
   const navigate = useNavigate();
   const [sync, setSync] = useState<CalendarSyncStatus | null | 'loading'>('loading');
 
@@ -85,10 +85,12 @@ export function AppShell() {
             <Icon name="settings" size={18} />
             <span>Settings</span>
           </NavLink>
-          <button type="button" className="vp-nav-item vp-nav-item--rail" onClick={handleSignOut}>
-            <Icon name="logout" size={18} />
-            <span>Sign out</span>
-          </button>
+          {showSignOut && (
+            <button type="button" className="vp-nav-item vp-nav-item--rail" onClick={handleSignOut}>
+              <Icon name="logout" size={18} />
+              <span>Sign out</span>
+            </button>
+          )}
           <SyncLine sync={sync} />
         </div>
       </aside>

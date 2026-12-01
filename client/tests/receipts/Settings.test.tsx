@@ -12,11 +12,11 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
 });
 
-function renderSettings() {
+function renderSettings(props: { showSignOut?: boolean } = {}) {
   return render(
     <MemoryRouter>
       <ToastProvider>
-        <Settings />
+        <Settings {...props} />
       </ToastProvider>
     </MemoryRouter>,
   );
@@ -75,6 +75,15 @@ describe('Settings', () => {
     expect(screen.getByText('data/Receipts')).toBeInTheDocument();
     expect(screen.queryByText(/upload queue/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry all failed/i })).not.toBeInTheDocument();
+  });
+
+  it('hides Sign Out in password-free mode', async () => {
+    api.getSettings.mockResolvedValue(baseSettings);
+    api.getWaveHealth.mockResolvedValue({ healthy: false });
+    renderSettings({ showSignOut: false });
+
+    await waitFor(() => expect(screen.getByText('Receipt photos')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument();
   });
 
   it('signs out and navigates to /login', async () => {

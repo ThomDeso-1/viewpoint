@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import {
   isPasswordSet,
+  isPasswordFree,
   verifyPassword,
   setPassword,
   isAuthenticated,
@@ -25,6 +26,20 @@ export function authRoutes(): Router {
 
   // ── GET /api/auth/status — Is the user logged in? Is a password set? ──
   router.get('/status', (req: Request, res: Response): void => {
+    // Password-free mode: always signed in, no setup/login screens. Any
+    // password stored earlier is left in place (unused) so turning the
+    // mode off later brings the old password back.
+    if (isPasswordFree()) {
+      res.json({
+        authenticated: true,
+        needsSetup: false,
+        needsOnboarding: getConfig('onboarded') !== 'true',
+        ohipEnabled: ohipEnabled(),
+        passwordFree: true,
+      });
+      return;
+    }
+
     if (!isPasswordSet()) {
       res.json({ authenticated: false, needsSetup: true, needsOnboarding: false, ohipEnabled: ohipEnabled() });
       return;

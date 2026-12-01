@@ -7,6 +7,10 @@ import { vi } from 'vitest';
 
 const CREDENTIAL_ENV_KEYS = [
   'APP_PASSWORD',
+  // Password-free mode switches (auth.ts isPasswordFree) — the suite
+  // assumes the normal password gate unless a test opts in.
+  'PASSWORD_FREE',
+  'VIEWPOINT_NATIVE_MAC',
   'CLAUDE_API_KEY',
   'WAVE_ACCESS_TOKEN',
   'WAVE_BUSINESS_ID',

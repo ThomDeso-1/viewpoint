@@ -16,6 +16,7 @@ import { databaseInfo, getDb } from './db/db.js';
 import { resolveBackupDir, resolveDataDir } from './db/paths.js';
 import { startBackupSchedule } from './db/backup.js';
 import { verifyEncryptionKey } from './platform/crypto.js';
+import { isPasswordFree, listenHost } from './platform/auth.js';
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DATA_DIR = resolveDataDir();
@@ -31,9 +32,14 @@ assertSafeForPhi();
 // every encrypted value unreadable (see crypto.ts).
 verifyEncryptionKey();
 
-app.listen(PORT, '0.0.0.0', () => {
+const HOST = listenHost();
+
+app.listen(PORT, HOST, () => {
   warnIfDemoMode();
-  console.log(`Viewpoint server running on http://0.0.0.0:${PORT}`);
+  console.log(`Viewpoint server running on http://${HOST}:${PORT}`);
+  if (isPasswordFree()) {
+    console.log('  Password-free mode: no login; reachable only from this Mac and over Tailscale');
+  }
   console.log(`  Data directory: ${path.resolve(DATA_DIR)}`);
   if (databaseInfo().createdNow) {
     console.warn(

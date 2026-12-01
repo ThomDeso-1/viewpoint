@@ -37,6 +37,9 @@ export interface AuthStatus {
   /** Whether the OHIP HCV integration is switched on. Off by default — every
    *  OHIP surface stays hidden until the ministry integration is certified. */
   ohipEnabled: boolean;
+  /** Password-free mode (single-Mac install): always signed in, so there
+   *  is nothing to sign out of — the UI hides Sign out. */
+  passwordFree?: boolean;
 }
 
 export function getAuthStatus(): Promise<AuthStatus> {
