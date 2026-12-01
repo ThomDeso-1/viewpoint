@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import fs from 'fs';
 import request from 'supertest';
 import { setupTestApp, fakeImageBytes, type TestContext } from '../helpers/testApp.js';
@@ -87,6 +87,27 @@ describe('receipts', () => {
         for (const r of group.receipts) {
           expect(r.month_folder).toBe(group.month);
         }
+      }
+    });
+
+    it('files an evening capture on the last day of a month under that month', async () => {
+      // 11:30 pm local on Nov 30 is already Dec 1 in UTC anywhere west of
+      // Greenwich (e.g. Toronto). Only Date is faked; sockets keep real timers.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 23, 30));
+      try {
+        const res = await request(ctx.app)
+          .post('/api/receipts')
+          .attach('images', fakeImageBytes('month-end'), { filename: 'm.jpg', contentType: 'image/jpeg' });
+        expect(res.status).toBe(201);
+        expect(res.body[0].receipt_date).toBe('2026-11-30T00:00:00.000Z');
+        expect(res.body[0].month_folder).toBe('2026-11');
+
+        const list = await request(ctx.app).get('/api/receipts');
+        const group = list.body.find((g: any) => g.receipts.some((r: any) => r.id === res.body[0].id));
+        expect(group.month).toBe('2026-11');
+      } finally {
+        vi.useRealTimers();
       }
     });
 

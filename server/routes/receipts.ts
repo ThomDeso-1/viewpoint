@@ -162,7 +162,11 @@ export function receiptRoutes(storage: StorageService): Router {
         id,
         primary_image: saved.primaryPath,
         additional_images: JSON.stringify(saved.additionalPaths),
-        receipt_date: isoNow,
+        // Local calendar day at T00:00Z, the shape extraction and edits
+        // store. A raw UTC timestamp put an evening capture on the last
+        // day of the month (Toronto) under the next month in the list,
+        // while its folder (monthFolder, local) said this month.
+        receipt_date: `${storage.dateString(now)}T00:00:00.000Z`,
         capture_date: isoNow,
         month_folder: month,
         status: 'captured' as const,
