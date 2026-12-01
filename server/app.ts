@@ -10,7 +10,7 @@ import { getDb } from './db/db.js';
 import { resolveDataDir } from './db/paths.js';
 import { StorageService } from './receipts/storage.js';
 import { cloudDir, previousCloudDir } from './receipts/cloud-folder.js';
-import { authMiddleware, requireAuth } from './platform/auth.js';
+import { authMiddleware, passwordFreeHostGuard, requireAuth } from './platform/auth.js';
 import { apiNotFound, errorHandler } from './platform/http.js';
 import { authRoutes } from './routes/auth.js';
 import { receiptRoutes } from './routes/receipts.js';
@@ -51,6 +51,9 @@ export function createApp(): Express {
   // No cors() middleware: the client is always same-origin — proxied
   // through Vite's dev server (client/vite.config.ts) locally, and
   // served from this same Express app in production.
+  // Password-free mode only: refuse DNS-rebound and Funnel requests.
+  app.use(passwordFreeHostGuard);
+
   app.use(express.json());
   app.use(cookieParser());
 

@@ -102,6 +102,50 @@ export function listenHost(): string {
   return isPasswordFree() ? '127.0.0.1' : '0.0.0.0';
 }
 
+/**
+ * Host names a password-free server answers to: this Mac, the tailnet
+ * (Tailscale Serve keeps the browser's `<mac>.<tailnet>.ts.net` Host), and
+ * APP_PUBLIC_URL's host if set.
+ */
+function isAllowedPasswordFreeHost(hostHeader: string | undefined): boolean {
+  const host = (hostHeader ?? '').toLowerCase();
+  const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0];
+  if (name === 'localhost' || name === '127.0.0.1' || name === '[::1]') return true;
+  if (name.endsWith('.ts.net')) return true;
+  try {
+    const publicUrl = process.env.APP_PUBLIC_URL;
+    if (publicUrl && new URL(publicUrl).hostname.toLowerCase() === name) return true;
+  } catch {
+    // A malformed APP_PUBLIC_URL just doesn't add a host.
+  }
+  return false;
+}
+
+/**
+ * Guard that only matters in password-free mode, where binding to
+ * loopback is the whole access control. Two ways around that bind:
+ *
+ *  - DNS rebinding: a web page opened on this Mac points its own domain
+ *    at 127.0.0.1 and reads the API as "same origin". Its requests still
+ *    carry its own Host, so an allow-list of host names stops it.
+ *  - Tailscale Funnel: if someone turns it on, the internet reaches the
+ *    app through Tailscale's proxy. Funnel marks those requests with
+ *    `Tailscale-Funnel-Request`.
+ *
+ * Mounted first in createApp(), so it covers the SPA, /api and /images.
+ */
+export function passwordFreeHostGuard(req: Request, res: Response, next: NextFunction): void {
+  if (!isPasswordFree()) {
+    next();
+    return;
+  }
+  if (req.headers['tailscale-funnel-request'] !== undefined || !isAllowedPasswordFreeHost(req.headers.host)) {
+    res.status(403).type('text/plain').send('Forbidden');
+    return;
+  }
+  next();
+}
+
 export function isPasswordSet(): boolean {
   return !!(process.env.APP_PASSWORD || getConfig('password_hash'));
 }

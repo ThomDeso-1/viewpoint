@@ -257,6 +257,29 @@ describe('password-free mode', () => {
       expect(res.status).not.toBe(401);
     });
 
+    it('answers the tailnet name Tailscale Serve forwards', async () => {
+      const res = await request(ctx.app)
+        .get('/api/receipts')
+        .set('Host', 'my-mac.tailnet.ts.net')
+        .set('X-Forwarded-For', '100.64.0.5');
+      expect(res.status).toBe(200);
+    });
+
+    it('refuses a foreign Host (DNS rebinding from a web page on the Mac)', async () => {
+      const api = await request(ctx.app).get('/api/receipts').set('Host', 'evil.example');
+      expect(api.status).toBe(403);
+      const img = await request(ctx.app).get('/images/x.jpg').set('Host', 'evil.example:3000');
+      expect(img.status).toBe(403);
+    });
+
+    it('refuses Tailscale Funnel (public internet) requests', async () => {
+      const res = await request(ctx.app)
+        .get('/api/receipts')
+        .set('Host', 'my-mac.tailnet.ts.net')
+        .set('Tailscale-Funnel-Request', '?1');
+      expect(res.status).toBe(403);
+    });
+
     it('binds to loopback only', async () => {
       const { listenHost } = await import('../../server/platform/auth.js');
       expect(listenHost()).toBe('127.0.0.1');
@@ -286,6 +309,8 @@ describe('password-free mode', () => {
       const status = await request(ctx.app).get('/api/auth/status');
       expect(status.body.passwordFree).toBeUndefined();
       expect((await request(ctx.app).get('/api/receipts')).status).toBe(401);
+      // The host guard only applies in password-free mode.
+      expect((await request(ctx.app).get('/api/auth/status').set('Host', 'shop-mac.local')).status).toBe(200);
     } finally {
       ctx.teardown();
     }
